@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>SecureShare - Encrypted File Transfer</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f0f2f5;
+        }
+        h2 {
+            color: #333;
+        }
+        .container {
+            background-color: white;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            margin-bottom: 30px;
+            padding: 30px;
+            border-radius: 12px;
+        }
+        button {
+            background-color: #2563eb;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+        button:hover {
+            background-color: #1e40af;
+        }
+        input[type="file"], input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            margin-top: 10px;
+            margin-bottom: 20px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        .progress-container {
+            width: 100%;
+            display: none;
+            margin-top: 20px;
+        }
+        .progress-bar {
+            width: 0%;
+            height: 20px;
+            background-color: #2563eb;
+            border-radius: 8px;
+            transition: width 0.4s ease;
+        }
+        .progress-text {
+            text-align: center;
+            margin-top: 10px;
+            font-weight: 500;
+        }
+        .status-message {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+        }
+        #uploadResult {
+            background-color: #e0f7ec;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+            border-left: 5px solid #10b981;
+        }
+        .expired {
+            background-color: #fee2e2;
+            border-left: 5px solid #dc2626;
+            color: #991b1b;
+        }
+        #qrCode {
+            margin-top: 15px;
+            text-align: center;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+</head>
+<body>
+<div class="container">
+    <h2>📤 Send File</h2>
+    <input type="file" id="fileInput">
+    <button onclick="uploadFile()">Send File</button>
+    <div class="progress-container" id="progressContainer">
+        <div class="progress-bar" id="progressBar"></div>
+        <div class="progress-text" id="progressText">0%</div>
+    </div>
+    <div class="status-message" id="statusMessage"></div>
+    <div id="uploadResult" class="result">
+        <strong id="fileIdDisplay"></strong>
+        <div id="countdown"></div>
+        <div id="qrCode"></div>
+    </div>
+</div>
+
+<div class="container">
+    <h2>📂 Receive File</h2>
+    <input type="text" id="fileId" placeholder="Enter file ID">
+    <button onclick="downloadFile()">Download File</button>
+</div>
+
+<script>
+    let uploadXHR = null;
+
+    async function uploadFile() {
+        const fileInput = document.getElementById('fileInput');
+        const file = fileInput.files[0];
+        const progressContainer = document.getElementById('progressContainer');
+        const progressBar = document.getElementById('progressBar');
+        const progressText = document.getElementById('progressText');
+        const statusMessage = document.getElementById('statusMessage');
+        const uploadResult = document.getElementById('uploadResult');
+        const qrCodeContainer = document.getElementById('qrCode');
+
+        if (!file) {
+            alert('Please select a file');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        progressContainer.style.display = 'block';
+        uploadResult.style.display = 'none';
+        qrCodeContainer.innerHTML = '';
+        statusMessage.style.display = 'none';
+        progressBar.style.width = '0%';
+        progressText.textContent = '0%';
+
+        try {
+            const xhr = new XMLHttpRequest();
+            uploadXHR = xhr;
+            xhr.open('POST', window.location.origin + '/upload', true);
+
+            xhr.upload.onprogress = (e) => {
+                const percent = (e.loaded / e.total) * 100;
+                progressBar.style.width = percent + '%';
+                progressText.textContent = Math.round(percent) + '%';
+            };
+
+            xhr.onload = () => {
+    const statusMessage = document.getElementById('statusMessage');
+    const uploadResult = document.getElementById('uploadResult');
+    const qrCodeContainer = document.getElementById('qrCode');
+
+    try {
+        const json = JSON.parse(xhr.responseText);
+
+        if (!json.fileId) {
+            throw new Error("Missing file ID");
+        }
+
+        const fileId = json.fileId;
+        const downloadURL = `${window.location.origin}/download/${fileId}`;
+
+        document.getElementById('fileIdDisplay').textContent = `File ID: ${fileId}`;
+        uploadResult.style.display = 'block';
+        startCountdown();
+
+        statusMessage.textContent = 'Upload successful!';
+        statusMessage.style.backgroundColor = '#d1fae5';
+        statusMessage.style.display = 'block';
+
+        QRCode.toCanvas(document.createElement('canvas'), downloadURL, (err, canvas) => {
+            if (!err) {
+                qrCodeContainer.appendChild(canvas);
+            }
+        });
+
+    } catch (err) {
+        statusMessage.textContent = 'Upload failed. ' + (xhr.responseText || 'Unexpected error.');
+        statusMessage.style.backgroundColor = '#fee2e2';
+        statusMessage.style.display = 'block';
+        uploadResult.style.display = 'none';
+    }
+};
+
+
+
+            xhr.onerror = () => {
+                statusMessage.textContent = 'Network error. Please try again.';
+                statusMessage.style.backgroundColor = '#fee2e2';
+                statusMessage.style.display = 'block';
+            };
+
+            xhr.send(formData);
+        } catch (err) {
+            statusMessage.textContent = 'Error: ' + err.message;
+            statusMessage.style.backgroundColor = '#fee2e2';
+            statusMessage.style.display = 'block';
+        }
+    }
+
+    function startCountdown() {
+        let timeLeft = 600;
+        const countdownElement = document.getElementById('countdown');
+        const timer = setInterval(() => {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            countdownElement.textContent = `Expires in: ${minutes}:${seconds.toString().padStart(2, '0')}`;
+            if (timeLeft <= 0) {
+                clearInterval(timer);
+                countdownElement.textContent = 'File has expired';
+                document.getElementById('uploadResult').classList.add('expired');
+            }
+            timeLeft--;
+        }, 1000);
+    }
+
+    async function downloadFile() {
+        const fileId = document.getElementById('fileId').value.trim();
+        if (!fileId) {
+            alert('Please enter a file ID');
+            return;
+        }
+        try {
+            const response = await fetch(`${window.location.origin}/download/${fileId}`);
+            if (!response.ok) {
+                throw new Error('File not found or expired');
+            }
+            const contentDisposition = response.headers.get('Content-Disposition');
+            const fileName = contentDisposition ? contentDisposition.split('filename="')[1].split('"')[0] : 'downloaded-file';
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = fileName;
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            window.URL.revokeObjectURL(url);
+        } catch (error) {
+            alert('Error downloading file: ' + error.message);
+        }
+    }
+</script>
+</body>
+</html>
